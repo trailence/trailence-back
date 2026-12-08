@@ -25,7 +25,7 @@ public class EmailService {
 	private String linkpath;
 	
 	private static final String TEMPLATES_DIR = "templates/";
-	private static final String[] LANGUAGES = {"de", "en", "es", "fr", "it", "pt" };
+	private static final String[] LANGUAGES = {"de", "en", "es", "fr", "it", "ja", "ko", "pt", "zh" };
 	
 	public static final int REGISTER_USER_PRIORITY = 1;
 	public static final int CHANGE_PASSWORD_PRIORITY = 3;
