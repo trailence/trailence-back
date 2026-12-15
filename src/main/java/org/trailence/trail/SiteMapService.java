@@ -107,9 +107,16 @@ public class SiteMapService {
 	}
 	
 	private StringBuilder alternate(String lang, String slug, StringBuilder s) {
-		s.append("<xhtml:link rel=\"alternate\" hreflang=\"").append(lang).append("\" href=\"");
+		s.append("<xhtml:link rel=\"alternate\" hreflang=\"").append(hrefLang(lang)).append("\" href=\"");
 		publicUrl(lang, slug, s);
 		return s.append("\" />\n");
+	}
+	
+	private String hrefLang(String lang) {
+		switch (lang) {
+		case "zh": return "zh-Hans";
+		default: return lang;
+		}
 	}
 	
 }
