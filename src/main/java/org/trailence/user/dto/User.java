@@ -25,6 +25,7 @@ public class User {
 	
 	private Long minAppVersion;
 	private Long maxAppVersion;
+	private List<String> buildTypes;
 	
 	private UserQuotas quotas;
 	

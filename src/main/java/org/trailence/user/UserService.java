@@ -295,6 +295,7 @@ public class UserService {
 	private static final String MAX_VERSION = "max_version";
 	private static final Column COL_MIN_VERSION = Column.create(MIN_VERSION, ALIAS_APP_VERSION);
 	private static final Column COL_MAX_VERSION = Column.create(MAX_VERSION, ALIAS_APP_VERSION);
+	private static final Column COL_BUILD_TYPES = Column.create("build_types", UserKeyEntity.TABLE);
 	private static final String COL_COMPLETE = "complete";
 	private static final Map<String, Object> userDtoFieldMapping = new HashMap<>();
 	
@@ -338,7 +339,8 @@ public class UserService {
 			AsteriskFromTable.create(UserQuotasEntity.TABLE),
 			new AliasedExpression(SimpleFunction.create("COALESCE", List.of(UserCommunityEntity.COL_NB_PUBLICATIONS, SQL.literalOf(0))), UserCommunityEntity.COL_NB_PUBLICATIONS.getName()),
 			new AliasedExpression(SimpleFunction.create("COALESCE", List.of(UserCommunityEntity.COL_NB_COMMENTS, SQL.literalOf(0))), UserCommunityEntity.COL_NB_COMMENTS.getName()),
-			new AliasedExpression(SimpleFunction.create("COALESCE", List.of(UserCommunityEntity.COL_NB_RATES, SQL.literalOf(0))), UserCommunityEntity.COL_NB_RATES.getName())
+			new AliasedExpression(SimpleFunction.create("COALESCE", List.of(UserCommunityEntity.COL_NB_RATES, SQL.literalOf(0))), UserCommunityEntity.COL_NB_RATES.getName()),
+			COL_BUILD_TYPES
 		)
 		.from(UserEntity.TABLE)
 		// user quotas
@@ -349,7 +351,10 @@ public class UserService {
 		.leftJoinSubSelect(new SqlBuilder()
 			.select(
 				UserKeyEntity.COL_EMAIL,
-				SimpleFunction.create("MAX", List.of(UserKeyEntity.COL_LAST_USAGE)).as(UserKeyEntity.COL_LAST_USAGE.getName())
+				SimpleFunction.create("MAX", List.of(UserKeyEntity.COL_LAST_USAGE)).as(UserKeyEntity.COL_LAST_USAGE.getName()),
+				SimpleFunction.create("COALESCE", List.of(
+					Expressions.just("ARRAY_AGG(DISTINCT " + UserKeyEntity.COL_DEVICE_INFO + "->'info'->>'buildType') FILTER(WHERE NULLIF(TRIM(" + UserKeyEntity.COL_DEVICE_INFO + "->'info'->>'buildType'), '') IS NOT NULL), ARRAY[]::text[]")
+				)).as(COL_BUILD_TYPES.getName().toString())
 			)
 			.from(UserKeyEntity.TABLE)
 			.groupBy(UserKeyEntity.COL_EMAIL)
@@ -403,6 +408,7 @@ public class UserService {
 			row.get(UserKeyEntity.COL_LAST_USAGE.getName().toString(), Long.class),
 			row.get(COL_MIN_VERSION.getName().toString(), Long.class),
 			row.get(COL_MAX_VERSION.getName().toString(), Long.class),
+			toList(row.get(COL_BUILD_TYPES.getName().toString(), String[].class)),
 			new UserQuotas(
 				row.get(UserQuotasEntity.COL_COLLECTIONS_USED.getName().toString(), Short.class),
 				row.get(UserQuotasEntity.COL_COLLECTIONS_MAX.getName().toString(), Short.class),
@@ -427,6 +433,10 @@ public class UserService {
 			row.get(UserCommunityEntity.COL_NB_COMMENTS.getName().toString(), Integer.class),
 			row.get(UserCommunityEntity.COL_NB_RATES.getName().toString(), Integer.class)
 		);
+	}
+	
+	private static List<String> toList(String[] list) {
+		return list == null ? List.of() : List.of(list);
 	}
 	
 	@PreAuthorize(TrailenceUtils.PREAUTHORIZE_ADMIN)

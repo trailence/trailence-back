@@ -41,5 +41,6 @@ public class UserKeyEntity {
 	public static final Column COL_LAST_USAGE = Column.create("last_usage", TABLE);
 	public static final Column COL_DELETED_AT = Column.create("deleted_at", TABLE);
 	public static final Column COL_EXPIRES_AFTER = Column.create("expires_after", TABLE);
+	public static final Column COL_DEVICE_INFO = Column.create("device_info", TABLE);
 
 }
