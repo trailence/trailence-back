@@ -33,4 +33,6 @@ public class User {
 	private int nbComments;
 	private int nbRates;
 	
+	private String lang;
+	
 }

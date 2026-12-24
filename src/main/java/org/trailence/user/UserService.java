@@ -37,6 +37,7 @@ import org.trailence.global.rest.TokenService;
 import org.trailence.global.rest.TokenService.TokenData;
 import org.trailence.notifications.db.NotificationsRepository;
 import org.trailence.preferences.db.UserCommunityEntity;
+import org.trailence.preferences.db.UserPreferencesEntity;
 import org.trailence.preferences.db.UserPreferencesRepository;
 import org.trailence.quotas.QuotaService;
 import org.trailence.quotas.db.UserQuotasEntity;
@@ -320,6 +321,7 @@ public class UserService {
 		userDtoFieldMapping.put("nbPublications", UserCommunityEntity.COL_NB_PUBLICATIONS);
 		userDtoFieldMapping.put("nbComments", UserCommunityEntity.COL_NB_COMMENTS);
 		userDtoFieldMapping.put("nbRates", UserCommunityEntity.COL_NB_RATES);
+		userDtoFieldMapping.put("lang", UserPreferencesEntity.COL_LANG);
 	}
 
 	@PreAuthorize(TrailenceUtils.PREAUTHORIZE_ADMIN)
@@ -340,13 +342,16 @@ public class UserService {
 			new AliasedExpression(SimpleFunction.create("COALESCE", List.of(UserCommunityEntity.COL_NB_PUBLICATIONS, SQL.literalOf(0))), UserCommunityEntity.COL_NB_PUBLICATIONS.getName()),
 			new AliasedExpression(SimpleFunction.create("COALESCE", List.of(UserCommunityEntity.COL_NB_COMMENTS, SQL.literalOf(0))), UserCommunityEntity.COL_NB_COMMENTS.getName()),
 			new AliasedExpression(SimpleFunction.create("COALESCE", List.of(UserCommunityEntity.COL_NB_RATES, SQL.literalOf(0))), UserCommunityEntity.COL_NB_RATES.getName()),
-			COL_BUILD_TYPES
+			COL_BUILD_TYPES,
+			UserPreferencesEntity.COL_LANG
 		)
 		.from(UserEntity.TABLE)
 		// user quotas
 		.leftJoinTable(UserQuotasEntity.TABLE, Conditions.isEqual(UserQuotasEntity.COL_EMAIL, UserEntity.COL_EMAIL), null)
 		// user community
 		.leftJoinTable(UserCommunityEntity.TABLE,Conditions.isEqual(UserCommunityEntity.COL_EMAIL, UserEntity.COL_EMAIL), null)
+		// preferences
+		.leftJoinTable(UserPreferencesEntity.TABLE,Conditions.isEqual(UserPreferencesEntity.COL_EMAIL, UserEntity.COL_EMAIL), null)
 		// last usage from keys
 		.leftJoinSubSelect(new SqlBuilder()
 			.select(
@@ -431,7 +436,8 @@ public class UserService {
 			),
 			row.get(UserCommunityEntity.COL_NB_PUBLICATIONS.getName().toString(), Integer.class),
 			row.get(UserCommunityEntity.COL_NB_COMMENTS.getName().toString(), Integer.class),
-			row.get(UserCommunityEntity.COL_NB_RATES.getName().toString(), Integer.class)
+			row.get(UserCommunityEntity.COL_NB_RATES.getName().toString(), Integer.class),
+			row.get(UserPreferencesEntity.COL_LANG.getName().toString(), String.class)
 		);
 	}
 	
