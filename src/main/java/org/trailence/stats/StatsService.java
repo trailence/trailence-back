@@ -22,6 +22,7 @@ import org.trailence.global.TrailenceUtils;
 import org.trailence.global.db.DbUtils;
 import org.trailence.global.db.SqlBuilder;
 import org.trailence.global.exceptions.BadRequestException;
+import org.trailence.preferences.db.UserPreferencesEntity;
 import org.trailence.stats.db.EventEntity;
 import org.trailence.stats.db.EventRepository;
 import org.trailence.stats.dto.StatsValue;
@@ -30,6 +31,7 @@ import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
+import reactor.util.function.Tuples;
 import tools.jackson.core.JacksonException;
 
 @Service
@@ -253,6 +255,30 @@ public class StatsService {
 		return r2dbc.query(DbUtils.operation(builder.build(), null),
 			row -> new StatsValue(row.get(0, Long.class), row.get(1, Long.class), row.get(2, Long.class), row.get(3, Long.class), row.get(4, Long.class))
 		).all().collectList();
+	}
+	
+	public Mono<Map<String, Long>> getNumbers(String type) {
+		switch (type) {
+		case "languages": {
+			SqlBuilder builder = new SqlBuilder()
+			.select(UserPreferencesEntity.COL_LANG, Expressions.just("COUNT(*)"))
+			.from(UserPreferencesEntity.TABLE)
+			.groupBy(UserPreferencesEntity.COL_LANG);
+			return r2dbc.query(DbUtils.operation(builder.build(), null),
+					row -> {
+						String lang = row.get(0, String.class);
+						Long count = row.get(1, Long.class); 
+						return Tuples.of(lang == null ? "" : lang, count);
+					}
+				).all().collectList()
+				.map(list -> {
+					var result = new HashMap<String, Long>();
+					for (var entry : list) result.put(entry.getT1(), entry.getT2());
+					return result;
+				});
+		}
+		}
+		return Mono.error(new BadRequestException("Invalid type: " + type));
 	}
 	
 }

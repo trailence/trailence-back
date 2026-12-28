@@ -1,6 +1,7 @@
 package org.trailence.admin.rest;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,9 +21,13 @@ public class AdminStatsV1Controller {
 	private final StatsService service;
 
 	@GetMapping()
-	
 	public Mono<List<StatsValue>> getStats(@RequestParam("type") String type, @RequestParam("aggregation") String aggregation) {
 		return service.getStats(type, aggregation);
+	}
+	
+	@GetMapping("numbers")
+	public Mono<Map<String, Long>> getNumbers(@RequestParam("type") String type) {
+		return service.getNumbers(type);
 	}
 	
 }
