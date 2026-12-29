@@ -9,7 +9,9 @@ import java.util.Map;
 
 import org.springframework.data.domain.Sort.Order;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
+import org.springframework.data.relational.core.sql.AliasedExpression;
 import org.springframework.data.relational.core.sql.Column;
+import org.springframework.data.relational.core.sql.Conditions;
 import org.springframework.data.relational.core.sql.Expression;
 import org.springframework.data.relational.core.sql.Expressions;
 import org.springframework.data.relational.core.sql.SQL;
@@ -18,6 +20,7 @@ import org.springframework.data.relational.core.sql.Table;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.trailence.auth.db.UserKeyEntity;
 import org.trailence.global.TrailenceUtils;
 import org.trailence.global.db.DbUtils;
 import org.trailence.global.db.SqlBuilder;
@@ -258,27 +261,50 @@ public class StatsService {
 	}
 	
 	public Mono<Map<String, Long>> getNumbers(String type) {
+		String sql;
 		switch (type) {
 		case "languages": {
-			SqlBuilder builder = new SqlBuilder()
+			sql = new SqlBuilder()
 			.select(UserPreferencesEntity.COL_LANG, Expressions.just("COUNT(*)"))
 			.from(UserPreferencesEntity.TABLE)
-			.groupBy(UserPreferencesEntity.COL_LANG);
-			return r2dbc.query(DbUtils.operation(builder.build(), null),
-					row -> {
-						String lang = row.get(0, String.class);
-						Long count = row.get(1, Long.class); 
-						return Tuples.of(lang == null ? "" : lang, count);
-					}
-				).all().collectList()
-				.map(list -> {
-					var result = new HashMap<String, Long>();
-					for (var entry : list) result.put(entry.getT1(), entry.getT2());
-					return result;
-				});
+			.groupBy(UserPreferencesEntity.COL_LANG)
+			.build();
+			break;
 		}
+		case "android": {
+			Table cte = Table.create("latest_user_keys");
+			Column buildType = Column.create("build_type", cte);
+			sql = new SqlBuilder()
+			.withCTE("latest_user_keys",
+				new SqlBuilder()
+				.selectDistinctOn(
+					List.of(UserKeyEntity.COL_EMAIL),
+					List.of(UserKeyEntity.COL_EMAIL, new AliasedExpression(Expressions.just("device_info->'info'->>'buildType'"), "build_type"))
+				)
+				.from(UserKeyEntity.TABLE)
+				.where(Conditions.not(Conditions.isNull(Expressions.just("device_info->'info'->>'buildType'"))))
+				.orderBy(List.of(Order.asc("email"), Order.desc("created_at")), Map.of("email", "email", "created_at", "created_at"))
+			)
+			.select(buildType, SimpleFunction.create("COUNT", List.of(Expressions.asterisk())))
+			.from(cte)
+			.groupBy(buildType)
+			.build();
+			break;
 		}
-		return Mono.error(new BadRequestException("Invalid type: " + type));
+		default: return Mono.error(new BadRequestException("Invalid type: " + type)); 
+		}
+		return r2dbc.query(DbUtils.operation(sql, null),
+			row -> {
+				String lang = row.get(0, String.class);
+				Long count = row.get(1, Long.class); 
+				return Tuples.of(lang == null ? "" : lang, count);
+			}
+		).all().collectList()
+		.map(list -> {
+			var result = new HashMap<String, Long>();
+			for (var entry : list) result.put(entry.getT1(), entry.getT2());
+			return result;
+		});
 	}
 	
 }

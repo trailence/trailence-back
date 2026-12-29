@@ -15,9 +15,25 @@ import org.springframework.data.relational.core.sql.Condition;
 import org.springframework.data.relational.core.sql.Expression;
 import org.springframework.data.relational.core.sql.Table;
 
+import reactor.util.function.Tuple2;
+import reactor.util.function.Tuples;
+
 public class SqlBuilder {
 	
 	private final StringBuilder sql = new StringBuilder();
+	
+	public SqlBuilder withCTEs(List<Tuple2<SqlBuilder, String>> ctes) {
+		boolean first = true;
+		for (Tuple2<SqlBuilder, String> cte : ctes) {
+			if (first) first = false; else sql.append(',');
+			sql.append("WITH ").append(cte.getT2()).append(" AS (").append(cte.getT1().build()).append(')');
+		}
+		return this;
+	}
+	
+	public SqlBuilder withCTE(String alias, SqlBuilder sql) {
+		return this.withCTEs(List.of(Tuples.of(sql, alias)));
+	}
 	
 	public SqlBuilder select(Expression... fields) {
 		sql.append("SELECT ");
@@ -27,6 +43,14 @@ public class SqlBuilder {
 
 	public SqlBuilder select(List<Expression> fields) {
 		sql.append("SELECT ");
+		append(fields);
+		return this;
+	}
+	
+	public SqlBuilder selectDistinctOn(List<Expression> distinctOn, List<Expression> fields) {
+		sql.append("SELECT DISTINCT ON (");
+		append(distinctOn);
+		sql.append(')');
 		append(fields);
 		return this;
 	}
