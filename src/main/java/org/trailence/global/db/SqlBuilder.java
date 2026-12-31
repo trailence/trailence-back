@@ -73,15 +73,19 @@ public class SqlBuilder {
 	}
 	
 	public SqlBuilder leftJoinSubSelect(@NonNull String innerSql, @NonNull Condition on, @Nullable String alias) {
-		return leftJoin("(" + innerSql + ")", on, alias);
+		return joinSubSelect("LEFT JOIN", innerSql, on, alias);
+	}
+
+	public SqlBuilder joinSubSelect(@NonNull String joinType, @NonNull String innerSql, @NonNull Condition on, @Nullable String alias) {
+		return join(joinType, "(" + innerSql + ")", on, alias);
 	}
 	
 	public SqlBuilder leftJoinTable(@NonNull Table table, @NonNull Condition on, @Nullable String alias) {
-		return leftJoin(table.toString(), on, alias);
+		return join("LEFT JOIN", table.toString(), on, alias);
 	}
 	
-	private SqlBuilder leftJoin(String join, Condition on, String alias) {
-		sql.append(" LEFT JOIN ").append(join);
+	private SqlBuilder join(String joinType, String join, Condition on, String alias) {
+		sql.append(' ').append(joinType).append(' ').append(join);
 		if (alias != null) sql.append(" AS ").append(alias);
 		sql.append(" ON ").append(on.toString());
 		return this;

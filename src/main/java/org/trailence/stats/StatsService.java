@@ -264,10 +264,27 @@ public class StatsService {
 		String sql;
 		switch (type) {
 		case "languages": {
+			var deviceInfoLang = Expressions.just("device_info->>'lang'");
+			var coalesce = SimpleFunction.create("COALESCE", List.of(UserPreferencesEntity.COL_LANG, Expressions.just("uk.lang")));
 			sql = new SqlBuilder()
-			.select(UserPreferencesEntity.COL_LANG, Expressions.just("COUNT(*)"))
+			.select(coalesce, Expressions.just("COUNT(*)"))
 			.from(UserPreferencesEntity.TABLE)
-			.groupBy(UserPreferencesEntity.COL_LANG)
+			.joinSubSelect(
+				"LEFT JOIN LATERAL",
+				new SqlBuilder()
+				.select(new AliasedExpression(deviceInfoLang, "lang"))
+				.from(UserKeyEntity.TABLE)
+				.where(
+					Conditions.isEqual(UserKeyEntity.COL_EMAIL, UserPreferencesEntity.COL_EMAIL)
+					.and(Conditions.not(Conditions.isNull(deviceInfoLang)))
+				)
+				.orderBy(List.of(Order.desc("lastUsage")), Map.of("lastUsage", UserKeyEntity.COL_LAST_USAGE))
+				.limit(1)
+				.build(),
+				Conditions.isNull(UserPreferencesEntity.COL_LANG),
+				"uk"
+			)
+			.groupBy(coalesce)
 			.build();
 			break;
 		}
@@ -295,9 +312,9 @@ public class StatsService {
 		}
 		return r2dbc.query(DbUtils.operation(sql, null),
 			row -> {
-				String lang = row.get(0, String.class);
+				String value = row.get(0, String.class);
 				Long count = row.get(1, Long.class); 
-				return Tuples.of(lang == null ? "" : lang, count);
+				return Tuples.of(value == null ? "" : value, count);
 			}
 		).all().collectList()
 		.map(list -> {
